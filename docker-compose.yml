@@ -1,0 +1,31 @@
+# Run CloudReader with Docker on your own computer:
+#   docker compose up -d --build
+# App: http://localhost:3000   Landing page: http://localhost:8080
+services:
+  backend:
+    build: ./backend
+    restart: unless-stopped
+    env_file:
+      - path: ./backend/.env
+        required: false
+    volumes:
+      - cloudreader-data:/data
+
+  frontend:
+    build: ./frontend
+    restart: unless-stopped
+    environment:
+      CLOUDREADER_API_ORIGIN: http://backend:8000
+    depends_on:
+      - backend
+    ports:
+      - "3000:3000"
+
+  site:
+    build: ./site
+    restart: unless-stopped
+    ports:
+      - "8080:80"
+
+volumes:
+  cloudreader-data:

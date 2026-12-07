@@ -20,7 +20,7 @@ def get_settings(ctx=Depends(get_ctx)):
     usage = shutil.disk_usage(s.data_dir)
     prefs = {r["key"]: r["value"] for r in ctx.db.query("SELECT * FROM app_settings")}
     return {
-        "app_name": s.app_name, "app_tagline": s.app_tagline,
+        "app_name": s.app_name, "app_tagline": s.app_tagline, "public_demo": s.public_demo,
         "gemini": {"configured": bool(key), "source": source, "masked_key": mask(key),
                    "default_model": s.gemini_default_model},
         "ffmpeg_available": ffmpeg_available(),
@@ -43,8 +43,15 @@ def _reload_gemini(ctx):
     ctx.providers.set(GeminiTTSProvider(ctx.settings.resolved_gemini_key(), ctx.settings.tts_request_timeout_s))
 
 
+def _block_on_public_demo(ctx) -> None:
+    if ctx.settings.public_demo:
+        raise HTTPException(403, "API keys can't be changed on this public demo. "
+                                 "Run CloudReader yourself to use your own Gemini key.")
+
+
 @router.put("/settings/gemini-key")
 def save_key(body: KeyBody, ctx=Depends(get_ctx)):
+    _block_on_public_demo(ctx)
     if not ctx.settings.use_keychain:
         raise HTTPException(400, "Keychain storage is disabled; set GEMINI_API_KEY in backend/.env.")
     try:
@@ -57,6 +64,7 @@ def save_key(body: KeyBody, ctx=Depends(get_ctx)):
 
 @router.delete("/settings/gemini-key")
 def remove_key(ctx=Depends(get_ctx)):
+    _block_on_public_demo(ctx)
     delete_secret(GEMINI)
     _reload_gemini(ctx)
     return get_settings(ctx)

@@ -57,6 +57,32 @@ Open the address it prints (for example `http://192.168.1.20:3000`) on a phone c
 In Safari or Chrome, tap **Share → Add to Home Screen** to open it like an app.
 Anyone on that network can reach it, so only use `--phone` on a Wi-Fi network you trust.
 
+### Run it with Docker
+
+```bash
+docker compose up -d --build
+```
+
+Open **http://localhost:3000** (the landing page is on **http://localhost:8080**). Your library lives in the
+`cloudreader-data` Docker volume, so it survives restarts and rebuilds. In Docker the free voice is
+[Piper](https://github.com/rhasspy/piper), an offline speech engine, because macOS speech isn't available on Linux.
+To use Gemini voices, put `GEMINI_API_KEY=...` in `backend/.env` before starting.
+
+### Host it on your own server
+
+`deploy/docker-compose.hostinger.yml` runs CloudReader on a VPS behind Traefik with automatic HTTPS
+(written for Hostinger's "Ubuntu 24.04 with Docker and Traefik" template, and works with any Traefik setup
+that uses a `websecure` entrypoint and a `letsencrypt` resolver).
+
+1. Point two DNS A records at the server: one for the app (e.g. `listen.example.com`) and one for the
+   landing page (e.g. `cloudreader.example.com`).
+2. Deploy the compose file with the variables from `deploy/.env.example`, either in your panel's Docker
+   manager or with `docker compose -f docker-compose.hostinger.yml up -d --build`.
+3. Optional: add the secrets listed in `.github/workflows/deploy.yml` so every push to `main` redeploys.
+
+With `PUBLIC_DEMO=true` (the default there), visitors share one library, can't save API keys and uploads are
+capped at 10 MB. Turn it off and put the app behind a login if it's just for you.
+
 ---
 
 ## How to use it

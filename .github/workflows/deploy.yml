@@ -1,0 +1,35 @@
+name: Deploy to VPS
+
+# Every push to main rebuilds and restarts CloudReader on the server.
+# Needs these repository secrets (Settings → Secrets and variables → Actions):
+#   VPS_HOST         the server's IP address
+#   VPS_SSH_KEY      a private SSH key whose public key is in the server's authorized_keys
+#   VPS_COMPOSE_DIR  folder holding the compose file on the server (e.g. /docker/cloudreader)
+
+on:
+  push:
+    branches: [main]
+    paths: [backend/**, frontend/**, site/**, deploy/**]
+  workflow_dispatch:
+
+concurrency:
+  group: deploy
+  cancel-in-progress: false
+
+jobs:
+  deploy:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Rebuild and restart on the VPS
+        uses: appleboy/ssh-action@v1
+        with:
+          host: ${{ secrets.VPS_HOST }}
+          username: root
+          key: ${{ secrets.VPS_SSH_KEY }}
+          command_timeout: 20m
+          script: |
+            set -e
+            cd "${{ secrets.VPS_COMPOSE_DIR }}"
+            docker compose up -d --build --remove-orphans
+            docker image prune -f
+            docker compose ps
