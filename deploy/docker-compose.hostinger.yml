@@ -12,6 +12,8 @@
 
 services:
   backend:
+    # Rebuild from the latest commit on every deploy.
+    pull_policy: build
     build:
       context: https://github.com/theshubhamgour/CloudReader.git#docker-vps-deploy:backend
     restart: unless-stopped
@@ -32,6 +34,8 @@ services:
       - traefik.http.services.cloudreader-api.loadbalancer.server.port=8000
 
   frontend:
+    # Rebuild from the latest commit on every deploy.
+    pull_policy: build
     build:
       context: https://github.com/theshubhamgour/CloudReader.git#docker-vps-deploy:frontend
     restart: unless-stopped
@@ -47,6 +51,8 @@ services:
       - traefik.http.services.cloudreader-app.loadbalancer.server.port=3000
 
   site:
+    # Rebuild from the latest commit on every deploy.
+    pull_policy: build
     build:
       context: https://github.com/theshubhamgour/CloudReader.git#docker-vps-deploy:site
     restart: unless-stopped
