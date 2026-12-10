@@ -15,7 +15,7 @@ services:
     # Rebuild from the latest commit on every deploy.
     pull_policy: build
     build:
-      context: https://github.com/theshubhamgour/CloudReader.git#docker-vps-deploy:backend
+      context: https://github.com/theshubhamgour/CloudReader.git#main:backend
     restart: unless-stopped
     environment:
       CLOUDREADER_PUBLIC_DEMO: ${PUBLIC_DEMO:-true}
@@ -37,7 +37,7 @@ services:
     # Rebuild from the latest commit on every deploy.
     pull_policy: build
     build:
-      context: https://github.com/theshubhamgour/CloudReader.git#docker-vps-deploy:frontend
+      context: https://github.com/theshubhamgour/CloudReader.git#main:frontend
     restart: unless-stopped
     environment:
       CLOUDREADER_API_ORIGIN: http://backend:8000
@@ -54,7 +54,7 @@ services:
     # Rebuild from the latest commit on every deploy.
     pull_policy: build
     build:
-      context: https://github.com/theshubhamgour/CloudReader.git#docker-vps-deploy:site
+      context: https://github.com/theshubhamgour/CloudReader.git#main:site
     restart: unless-stopped
     labels:
       - traefik.enable=true
