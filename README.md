@@ -70,6 +70,16 @@ To use Gemini voices, put `GEMINI_API_KEY=...` in `backend/.env` before starting
 
 ### Host it on your own server
 
+![How a visit reaches CloudReader](docs/architecture.svg)
+
+1. **Visitor** opens `listen.shubhamgour.tech` (the app) or `cloudreader.shubhamgour.tech` (the landing page).
+2. **DNS** tells the browser which server those names live on.
+3. **Firewall** lets in only SSH (22) and web traffic (80, 443). Everything else is dropped.
+4. **Traefik** reads the address and sends the visit to the right container, with automatic HTTPS.
+5. **The backend** saves every book and its audio in a Docker volume, so nothing is lost on restart.
+
+Every push to `main` redeploys automatically through GitHub Actions.
+
 `deploy/docker-compose.hostinger.yml` runs CloudReader on a VPS behind Traefik with automatic HTTPS
 (written for Hostinger's "Ubuntu 24.04 with Docker and Traefik" template, and works with any Traefik setup
 that uses a `websecure` entrypoint and a `letsencrypt` resolver).
