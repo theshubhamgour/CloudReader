@@ -1,13 +1,16 @@
 """Demo provider — NOT AI narration.
 
 Uses the macOS `say` command when available so the whole pipeline (segments, assembly,
-player, export) can be exercised without an API key. Falls back to a quiet test tone.
+player, export) can be exercised without an API key. On Linux (for example in Docker on a
+server) it uses Piper, a free offline speech engine, when Piper and its voice files are
+installed. Falls back to a quiet test tone.
 Every asset it produces is flagged `is_demo` and labelled as such in the UI.
 """
 from __future__ import annotations
 
 import io
 import math
+import os
 import re
 import shutil
 import struct
@@ -45,7 +48,14 @@ class DemoProvider(TTSProvider):
 
     def __init__(self):
         self._say = shutil.which("say")
+        self._piper = None if self._say else shutil.which("piper")
+        self._piper_dir = Path(os.environ.get("CLOUDREADER_PIPER_VOICES_DIR", "/opt/piper-voices"))
         self._voices: list[Voice] | None = None
+
+    def _piper_models(self) -> dict[str, Path]:
+        if not self._piper or not self._piper_dir.is_dir():
+            return {}
+        return {m.stem: m for m in sorted(self._piper_dir.glob("*.onnx"))}
 
     def available(self) -> tuple[bool, str]:
         return True, ""
@@ -59,8 +69,11 @@ class DemoProvider(TTSProvider):
         )
 
     def models(self) -> list[ModelInfo]:
-        return [ModelInfo("macos-say" if self._say else "tone", "macOS speech" if self._say else "Test tone",
-                          "Demo only")]
+        if self._say:
+            return [ModelInfo("macos-say", "macOS speech", "Demo only")]
+        if self._piper_models():
+            return [ModelInfo("piper", "Piper speech", "Free offline voice")]
+        return [ModelInfo("tone", "Test tone", "Demo only")]
 
     def voices(self) -> list[Voice]:
         if self._voices is None:
@@ -72,6 +85,8 @@ class DemoProvider(TTSProvider):
                 except Exception:
                     installed = set()
             vs = [Voice(v, v.split(" (")[0], "macOS system voice") for v in DEMO_VOICES if v in installed]
+            if not vs:
+                vs = [Voice(k, _piper_label(k), "Piper offline voice") for k in self._piper_models()]
             self._voices = vs or [Voice(TONE_VOICE, "Test tone", "Silent-ish tone; no speech available")]
         return self._voices
 
@@ -79,6 +94,8 @@ class DemoProvider(TTSProvider):
         text = req.text.strip()
         if not text:
             raise TTSError("Nothing to synthesize.", transient=False, code="empty")
+        if not self._say and req.voice in self._piper_models():
+            return self._synthesize_piper(text, self._piper_models()[req.voice])
         if not self._say or req.voice == TONE_VOICE:
             words = len(text.split())
             return SynthesisResult(tone_wav(max(0.5, min(words / 2.6, 600))), "audio/wav", is_demo=True)
@@ -94,3 +111,22 @@ class DemoProvider(TTSProvider):
                 raise TTSError("The macOS demo voice failed.", transient=False, code="demo_failed",
                                detail=r.stderr[:300])
             return SynthesisResult(out.read_bytes(), "audio/wav", is_demo=True)
+
+    def _synthesize_piper(self, text: str, model: Path) -> SynthesisResult:
+        with tempfile.TemporaryDirectory() as d:
+            out = Path(d, "out.wav")
+            r = subprocess.run([self._piper, "-m", str(model), "-f", str(out)], input=text,
+                               capture_output=True, text=True, timeout=600)
+            if r.returncode != 0 or not out.exists():
+                raise TTSError("The local Piper voice failed.", transient=False, code="demo_failed",
+                               detail=r.stderr[:300])
+            return SynthesisResult(out.read_bytes(), "audio/wav", is_demo=True)
+
+
+def _piper_label(model_id: str) -> str:
+    """en_US-lessac-medium -> 'Lessac (US English)'."""
+    parts = model_id.split("-")
+    if len(parts) < 2:
+        return model_id
+    region = {"en_US": "US English", "en_GB": "UK English", "hi_IN": "Hindi"}.get(parts[0], parts[0])
+    return f"{parts[1].replace('_', ' ').title()} ({region})"

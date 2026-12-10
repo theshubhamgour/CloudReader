@@ -1,0 +1,67 @@
+# CloudReader on a Hostinger VPS ("Ubuntu 24.04 with Docker and Traefik" template).
+#
+# Paste this into hPanel → VPS → Docker Manager → Compose (.yaml editor) and press Deploy,
+# or run it on the server:  docker compose -p cloudreader -f docker-compose.hostinger.yml up -d --build
+#
+# Before deploying, point these DNS A records at the VPS IP:
+#   ${APP_DOMAIN}   (the app)            e.g. listen.example.com
+#   ${SITE_DOMAIN}  (the landing page)   e.g. cloudreader.example.com
+#
+# The template's Traefik runs on the host network with the `websecure` entrypoint and the
+# `letsencrypt` certificate resolver, so HTTPS certificates are issued automatically.
+
+services:
+  backend:
+    # Rebuild from the latest commit on every deploy.
+    pull_policy: build
+    build:
+      context: https://github.com/theshubhamgour/CloudReader.git#main:backend
+    restart: unless-stopped
+    environment:
+      CLOUDREADER_PUBLIC_DEMO: ${PUBLIC_DEMO:-true}
+      CLOUDREADER_MAX_UPLOAD_MB: ${MAX_UPLOAD_MB:-10}
+      CLOUDREADER_USE_KEYCHAIN: "false"
+      CLOUDREADER_ALLOWED_ORIGINS: '["https://${APP_DOMAIN}"]'
+    volumes:
+      - cloudreader-data:/data
+    labels:
+      - traefik.enable=true
+      # The browser calls /api directly on the backend (no 10 MB proxy limit, no extra hop).
+      - traefik.http.routers.cloudreader-api.rule=Host(`${APP_DOMAIN}`) && PathPrefix(`/api`)
+      - traefik.http.routers.cloudreader-api.entrypoints=websecure
+      - traefik.http.routers.cloudreader-api.tls.certresolver=letsencrypt
+      - traefik.http.routers.cloudreader-api.priority=100
+      - traefik.http.services.cloudreader-api.loadbalancer.server.port=8000
+
+  frontend:
+    # Rebuild from the latest commit on every deploy.
+    pull_policy: build
+    build:
+      context: https://github.com/theshubhamgour/CloudReader.git#main:frontend
+    restart: unless-stopped
+    environment:
+      CLOUDREADER_API_ORIGIN: http://backend:8000
+    depends_on:
+      - backend
+    labels:
+      - traefik.enable=true
+      - traefik.http.routers.cloudreader-app.rule=Host(`${APP_DOMAIN}`)
+      - traefik.http.routers.cloudreader-app.entrypoints=websecure
+      - traefik.http.routers.cloudreader-app.tls.certresolver=letsencrypt
+      - traefik.http.services.cloudreader-app.loadbalancer.server.port=3000
+
+  site:
+    # Rebuild from the latest commit on every deploy.
+    pull_policy: build
+    build:
+      context: https://github.com/theshubhamgour/CloudReader.git#main:site
+    restart: unless-stopped
+    labels:
+      - traefik.enable=true
+      - traefik.http.routers.cloudreader-site.rule=Host(`${SITE_DOMAIN}`)
+      - traefik.http.routers.cloudreader-site.entrypoints=websecure
+      - traefik.http.routers.cloudreader-site.tls.certresolver=letsencrypt
+      - traefik.http.services.cloudreader-site.loadbalancer.server.port=80
+
+volumes:
+  cloudreader-data:

@@ -47,6 +47,8 @@ class Settings(BaseSettings):
     retry_max_delay_s: float = 60.0
 
     max_upload_mb: int = 50
+    # Public demo mode (for a shared server): visitors can't save or remove API keys.
+    public_demo: bool = False
     large_job_word_threshold: int = 20000
     inter_segment_silence_ms: int = 450
     loudness_target_lufs: float = -18.0
